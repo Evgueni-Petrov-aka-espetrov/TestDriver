@@ -109,8 +109,10 @@ foreach(source ${TEST_LAB_SOURCES})
 			"${CMAKE_CURRENT_SOURCE_DIR}/test/${test}$<$<BOOL:${WIN32}>:.exe>")
 endforeach()
 
-add_custom_target(testlab3-1 ALL COMMAND ${CMAKE_COMMAND} -E create_symlink testlab3-0 testlab3-1)
-add_custom_target(testlab8-1 ALL COMMAND ${CMAKE_COMMAND} -E create_symlink testlab8-0 testlab8-1)
+add_custom_target(testlab3-1 ALL COMMAND ${CMAKE_COMMAND} -E copy testlab3-0 testlab3-1)
+add_dependencies(testlab3-1 testlab3-0)
+add_custom_target(testlab8-1 ALL COMMAND ${CMAKE_COMMAND} -E copy testlab8-0 testlab8-1)
+add_dependencies(testlab8-1 testlab8-0)
 
 # The checkers and their regression tests share the same scanner and status codes.
 add_library(checkDriver STATIC testDriver.c)
