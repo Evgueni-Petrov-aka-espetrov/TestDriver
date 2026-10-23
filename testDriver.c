@@ -34,8 +34,8 @@ static void PrintWithoutBuffering(const char format[], ...) {
 static const char* GetRunnerCommand(const char* runnerExe, char* labExe) {
     static char runnerCommand[4096] = {0};
     int testRunnerSize = snprintf(
-        runnerCommand, sizeof(runnerCommand), "%s -m %zu -t %d -e %s",
-        runnerExe, (GetMemoryLimit() + 1023) / 1024, GetTimeout(), labExe);
+        runnerCommand, sizeof(runnerCommand), "%s -m %lu -t %d -e %s",
+        runnerExe, (unsigned long)((GetMemoryLimit() + 1023) / 1024), GetTimeout(), labExe);
     if (testRunnerSize < 0) {
         PrintWithoutBuffering("\nInternal error: snprintf returned negative value\n");
         return NULL;
@@ -481,7 +481,7 @@ DWORD GetTickCount(void) {
 static int CheckMemory(struct rusage rusage, size_t * labMem0) {
     *labMem0 = (size_t) rusage.ru_maxrss * RU_MAXRSS_UNITS;
     if (getenv("SHOW_MEM_USED")) {
-        fprintf(stderr, "LAB USED %ziKiB memory\n", *labMem0 / 1024);
+        fprintf(stderr, "LAB USED %luKiB memory\n", (unsigned long)(*labMem0 / 1024));
     }
     if (GetMemoryLimit() < *labMem0) {
         return 1;
