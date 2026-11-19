@@ -43,7 +43,6 @@ static int FeedFromArray(void) {
     FILE* fl_In = fopen("in.txt", "w+");
     if (!fl_In) {
         printf("Can't create the file. No space on disk ?");
-        fclose(fl_In);
         return -1;
     }
     if (fprintf(fl_In, "%s\n", testInOut[currentTest].in) < 0) {

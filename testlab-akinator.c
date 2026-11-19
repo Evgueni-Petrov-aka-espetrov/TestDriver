@@ -115,7 +115,6 @@ static int FeederBig(void) {
     FILE *const in = fopen("in.txt", "w");
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
-        fclose(in);
         return -1;
     }
     for (int i = 0; i < max_depth; i++) {
