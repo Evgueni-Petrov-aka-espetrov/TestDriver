@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.25)
 
 option(FOR_WINDOWS "Build testers for Windows using MinGW" OFF)
 if(FOR_WINDOWS)
