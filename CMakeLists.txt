@@ -80,6 +80,13 @@ function(SET_COMPILER_SETTINGS target)
 		$<$<AND:$<C_COMPILER_ID:Clang>,$<CONFIG:Release>>:-s>
 		$<$<AND:$<C_COMPILER_ID:AppleClang>,$<CONFIG:Release>>:-s>)
 
+	if(MINGW)
+		# The MinGW linker stamps the build time into the PE header (and the
+		# PE checksum depends on it), so otherwise identical rebuilds differ.
+		# Zero the timestamp to make the Windows testers bitwise reproducible.
+		target_link_options(${target} PRIVATE -Wl,--no-insert-timestamp)
+	endif()
+
 	if(MATH_LIBRARY)
 		target_link_libraries(${target} PUBLIC ${MATH_LIBRARY})
 	endif()
