@@ -1,3 +1,11 @@
+branches:
+  only:
+    - master
+
+skip_branch_with_pr: true
+
+skip_tags: true
+
 image:
     # на этом VM-образе установлены все Visual Studio с 2008 по 2015
     - Visual Studio 2015
