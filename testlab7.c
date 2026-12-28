@@ -1,10 +1,14 @@
 #include "testLab.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 enum testConst {
-    N_MAX = 2000,
+    N_MAX = 4096,
+    M_MAX = N_MAX * (N_MAX - 1) / 2,
+};
+
+enum GraphType {
+    Explicit, Ascending, Descending, Permuted, Cyclic
 };
 
 static int testN = 0;
@@ -13,6 +17,7 @@ static const struct {
     int N, M;
     struct { int a, b; } G[28];
     const char *msg;
+    enum GraphType graph;
 } testInOut[] = {
         {3, 2, {{1, 2}, {1, 3}}, NULL},
         {3, 3, {{1, 2}, {2, 3}, {3, 1}}, "impossible to sort"}, // 123
@@ -59,266 +64,145 @@ static const struct {
         {3, 2, {{1, 2}, {-1, 2}}, "bad vertex"},
         {5, 6, {{1, 4}, {4, 5}, {2, 3}, {1, 3}, {5, 3}, {5, 2}}, NULL},
         {3, 2, {{3, 2}, {1, 3}}, NULL},
+        // Edges across byte boundaries, including rows not aligned to a byte.
+        {7, 6, {{7, 1}, {1, 6}, {6, 2}, {2, 5}, {5, 3}, {3, 4}}, NULL},
+        {8, 7, {{7, 8}, {8, 1}, {1, 6}, {6, 2}, {2, 5}, {5, 3}, {3, 4}}, NULL},
+        {9, 8, {{7, 8}, {8, 9}, {9, 1}, {1, 6}, {6, 2}, {2, 5}, {5, 3}, {3, 4}}, NULL},
+        {15, 4, {{15, 1}, {1, 8}, {8, 9}, {9, 15}}, "impossible to sort"},
+        {16, 5, {{1, 8}, {1, 9}, {1, 16}, {16, 15}, {15, 8}}, NULL},
+        {17, 5, {{17, 1}, {1, 8}, {8, 9}, {9, 16}, {16, 17}}, "impossible to sort"},
+        {N_MAX, M_MAX, {{0}}, NULL, Ascending},
+        {N_MAX, M_MAX, {{0}}, NULL, Descending},
+        {N_MAX, M_MAX, {{0}}, NULL, Permuted},
+        {N_MAX, M_MAX, {{0}}, "impossible to sort", Cyclic},
 };
 
-
-static size_t LabMemoryLimit;
-
-static int FeedFromArray(void)
+static int Rank(int vertex)
 {
-    FILE *const in = fopen("in.txt", "w+");
-    int i;
+    switch (testInOut[testN].graph) {
+    case Descending:
+        return N_MAX - 1 - vertex;
+    case Permuted:
+    case Cyclic:
+        // An odd multiplier permutes all residues modulo 4096.
+        return (1093 * vertex + 737) % N_MAX;
+    default:
+        return vertex;
+    }
+}
+
+static void FeedDense(FILE *in)
+{
+    int i, j;
+    for (i = 0; i < N_MAX; i++) {
+        const int a = Rank(i);
+        for (j = i + 1; j < N_MAX; j++) {
+            const int b = Rank(j);
+            // Reversing the edge between first and last creates a cycle at M_MAX.
+            const int reverse = testInOut[testN].graph == Cyclic &&
+                                ((a == 0 && b == N_MAX - 1) || (b == 0 && a == N_MAX - 1));
+            if (reverse ? a > b : a < b) {
+                fprintf(in, "%d %d\n", i + 1, j + 1);
+            } else {
+                fprintf(in, "%d %d\n", j + 1, i + 1);
+            }
+        }
+    }
+}
+
+static int Feed(void)
+{
+    FILE *const in = fopen("in.txt", "w");
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
         return -1;
     }
-    if (testInOut[testN].N >= 0) {
-        fprintf(in, "%d\n", testInOut[testN].N);
-    }
+    fprintf(in, "%d\n", testInOut[testN].N);
     if (testInOut[testN].M >= 0) {
         fprintf(in, "%d\n", testInOut[testN].M);
     }
-    for (i = 0; i < testInOut[testN].M && testInOut[testN].G[i].a != 0; i++) {
-        fprintf(in, "%d %d\n", testInOut[testN].G[i].a, testInOut[testN].G[i].b);
+    if (testInOut[testN].graph == Explicit) {
+        int i;
+        for (i = 0; i < testInOut[testN].M && testInOut[testN].G[i].a != 0; i++) {
+            fprintf(in, "%d %d\n", testInOut[testN].G[i].a, testInOut[testN].G[i].b);
+        }
+    } else {
+        FeedDense(in);
     }
-    fclose(in);
-    LabMemoryLimit = testInOut[testN].N * 10 + testInOut[testN].M * 2 + MIN_PROCESS_RSS_BYTES;
-    return 0;
-}
-
-
-static int job_compare(const void *x, const void *y)
-{
-    const struct {int job, jobN;} *jobA = x, *jobB = y;
-    return jobA->job < jobB->job ? -1 : jobA->job == jobB->job ? 0 : 1;
-}
-
-static int CheckFromArray(void)
-{
-    FILE *const out = fopen("out.txt", "r");
-    const char *fact = Pass;
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
+    if (ferror(in)) {
+        fclose(in);
         return -1;
     }
-    if (testInOut[testN].msg != NULL) { // test error message
+    return fclose(in);
+}
+
+static const char *CheckOrder(FILE *out)
+{
+    int position[N_MAX] = {0};
+    int i;
+    for (i = 0; i < testInOut[testN].N; i++) {
+        int vertex;
+        if (ScanInt(out, &vertex) == Fail) {
+            return Fail;
+        }
+        if (vertex < 1 || vertex > testInOut[testN].N || position[vertex - 1] != 0) {
+            printf("wrong output -- ");
+            return Fail;
+        }
+        position[vertex - 1] = i + 1;
+        if (testInOut[testN].graph != Explicit && Rank(vertex - 1) != i) {
+            printf("wrong output -- ");
+            return Fail;
+        }
+    }
+    if (testInOut[testN].graph == Explicit) {
+        for (i = 0; i < testInOut[testN].M; i++) {
+            if (position[testInOut[testN].G[i].a - 1] >= position[testInOut[testN].G[i].b - 1]) {
+                printf("wrong output -- ");
+                return Fail;
+            }
+        }
+    }
+    return Pass;
+}
+
+static int Check(void)
+{
+    FILE *const out = fopen("out.txt", "r");
+    const char *fact;
+    const char *msg = testInOut[testN].msg;
+    if (!out) {
+        printf("can't open out.txt\n");
+        return -1;
+    }
+    if (msg) {
         char bufMsg[128] = {0};
         fact = ScanChars(out, sizeof(bufMsg), bufMsg);
-        if (fact == Pass && _strnicmp(testInOut[testN].msg, bufMsg, strlen(testInOut[testN].msg)) != 0) {
+        const size_t len = strlen(msg);
+        if (fact == Pass && (_strnicmp(msg, bufMsg, len) != 0 ||
+                             bufMsg[len + strspn(bufMsg + len, " \t\r")] != '\0')) {
             printf("wrong output -- ");
             fact = Fail;
         }
-    } else { // test order
-        int i, N = testInOut[testN].N;
-        struct {int job, jobN;} sorted[N_MAX];
-        for (i = 0; i < N; i++) {
-            fact = ScanInt(out, &sorted[i].job);
-            if (fact == Fail) {
-                break;
-            }
-            if (sorted[i].job < 1 || sorted[i].job > N) {
-                printf("wrong output -- ");
-                fact = Fail;
-                break;
-            }
-            sorted[i].job--;
-            sorted[i].jobN = i;
-        }
-        if (fact == Pass) {
-            qsort(sorted, (size_t)N, sizeof(struct {int job, jobN;}), job_compare);
-            for (i = 0; i < N; i++) {
-                if (sorted[i].job != i) {
-                    printf("wrong output -- ");
-                    fact = Fail;
-                    break;
-                }
-            }
-        }
-        if (fact == Pass) {
-            for (i = 0; i < testInOut[testN].M; i++) {
-                if (sorted[testInOut[testN].G[i].a-1].jobN >= sorted[testInOut[testN].G[i].b-1].jobN) {
-                    printf("wrong output -- ");
-                    fact = Fail;
-                    break;
-                }
-            }
-        }
+    } else {
+        fact = CheckOrder(out);
     }
     if (fact == Pass && HaveGarbageAtTheEnd(out)) {
         fact = Fail;
     }
     fclose(out);
     printf("%s\n", fact);
-    testN++;
     return fact == Fail;
 }
-
-static int feederBig(void)
-{
-    FILE *const in = fopen("in.txt", "w+");
-    int i;
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
-    }
-    fprintf(in, "%d\n", N_MAX);
-    fprintf(in, "%d\n", N_MAX*(N_MAX-1)/2);
-    for (i = 0; i+1 < N_MAX; i++) {
-        int j;
-        for (j = i+1; j < N_MAX; j++) {
-            fprintf(in, "%d %d\n", i+1, j+1);
-        }
-    }
-    fclose(in);
-    LabMemoryLimit = N_MAX * 10 + N_MAX * (N_MAX-1) + MIN_PROCESS_RSS_BYTES;
-    return 0;
-}
-
-
-static int checkerBig(void)
-{
-    FILE *const out = fopen("out.txt", "r");
-    const char *fact = Pass;
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
-        return -1;
-    }
-    { // test order
-        int i, N = N_MAX;
-        for (i = 0; i < N; i++) {
-            int job;
-            fact = ScanInt(out, &job);
-            if (fact == Fail) {
-                break;
-            }
-            if (job != i+1) {
-                printf("wrong output -- ");
-                fact = Fail;
-                break;
-            }
-        }
-    }
-    if (fact == Pass && HaveGarbageAtTheEnd(out)) {
-        fact = Fail;
-    }
-    fclose(out);
-    printf("%s\n", fact);
-    testN++;
-    return fact == Fail;
-}
-
-static int feederBig1(void)
-{
-    FILE *const in = fopen("in.txt", "w+");
-    int i;
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
-    }
-    fprintf(in, "%d\n", N_MAX);
-    fprintf(in, "%d\n", N_MAX*(N_MAX-1)/2);
-    for (i = 0; i+1 < N_MAX; i++) {
-        int j;
-        for (j = i+1; j < N_MAX; j++) {
-            fprintf(in, "%d %d\n", j+1, i+1);
-        }
-    }
-    fclose(in);
-    LabMemoryLimit = N_MAX * 10 + N_MAX * (N_MAX-1) + MIN_PROCESS_RSS_BYTES;
-    return 0;
-}
-
-
-static int checkerBig1(void)
-{
-    FILE *const out = fopen("out.txt", "r");
-    const char *fact = Pass;
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
-        return -1;
-    }
-    { // test order
-        int i, N = N_MAX;
-        for (i = 0; i < N; i++) {
-            int job;
-            fact = ScanInt(out, &job);
-            if (fact == Fail) {
-                break;
-            }
-            if (job != N_MAX-i) {
-                printf("wrong output -- ");
-                fact = Fail;
-                break;
-            }
-        }
-    }
-    if (fact == Pass && HaveGarbageAtTheEnd(out)) {
-        fact = Fail;
-    }
-    fclose(out);
-    printf("%s\n", fact);
-    testN++;
-    return fact == Fail;
-}
-
-const TLabTest LabTests[] = {
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {FeedFromArray, CheckFromArray},
-        {feederBig, checkerBig},
-        {feederBig1, checkerBig1},
-};
 
 TLabTest GetLabTest(int testIdx) {
-    return LabTests[testIdx];
+    TLabTest test = {Feed, Check};
+    testN = testIdx;
+    return test;
 }
 
 int GetTestCount(void) {
-    return sizeof(LabTests)/sizeof(LabTests[0]);
+    return sizeof(testInOut)/sizeof(testInOut[0]);
 }
 
 const char* GetTesterName(void) {
@@ -329,7 +213,7 @@ int GetTestTimeout(void) {
     return 6000;
 }
 
-static size_t LabMemoryLimit = MIN_PROCESS_RSS_BYTES;
 size_t GetTestMemoryLimit(void) {
-    return LabMemoryLimit;
+    const size_t n = (size_t)testInOut[testN].N;
+    return (n * n + 7) / 8 + 9 * n + 4 * 1024 * 1024;
 }
