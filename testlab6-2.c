@@ -98,6 +98,14 @@ static int CheckFromArray(void)
 
 static size_t LabMemoryLimit;
 
+// At most ceil(N / (T - 1)) nodes, including a possibly underfull root.
+// Reserve space for 2T keys and child pointers, metadata and allocator overhead.
+static size_t TreeMemory(int degree, size_t count)
+{
+    size_t nodes = (count + degree - 2) / (degree - 1);
+    return MIN_PROCESS_RSS_BYTES + nodes * (24 * degree + 48);
+}
+
 static int feederBig(void)
 {
     FILE *const in = fopen("in.txt", "w+");
@@ -119,7 +127,7 @@ static int feederBig(void)
     }
     fprintf(in, "\n");
     fclose(in);
-    LabMemoryLimit = count*((sizeof(int)+T-2)/(T-1)+sizeof(int)+2*GetLabPointerSize())+MIN_PROCESS_RSS_BYTES;
+    LabMemoryLimit = TreeMemory(T, count);
     return 0;
 }
 
@@ -176,7 +184,7 @@ static int feederBig1(void)
     }
     fprintf(in, "\n");
     fclose(in);
-    LabMemoryLimit = 2000000*(sizeof(int)+sizeof(int)+2*GetLabPointerSize())+MIN_PROCESS_RSS_BYTES;
+    LabMemoryLimit = TreeMemory(T, 2000000);
     return 0;
 }
 
@@ -267,7 +275,7 @@ static int feederBig2(void)
     genTree(in, 30, 0, 4000000);
     fprintf(in, "\n");
     fclose(in);
-    LabMemoryLimit = 1346269*(sizeof(int)+sizeof(int)+2*GetLabPointerSize())+MIN_PROCESS_RSS_BYTES;
+    LabMemoryLimit = TreeMemory(T, 1346269);
     return 0;
 }
 
@@ -320,12 +328,7 @@ static int feedSeq(int d, int n)
         }
     }
     fclose(in);
-    size_t numNodes = n / (d - 1);
-    LabMemoryLimit = (
-        numNodes * (sizeof(int) + 2 * GetLabPointerSize()) +
-        numNodes * (2 * d - 1) * sizeof(int) +
-        numNodes * (2 * d) * GetLabPointerSize()
-    ) + MIN_PROCESS_RSS_BYTES;
+    LabMemoryLimit = TreeMemory(d, n);
     return 0;
 }
 
