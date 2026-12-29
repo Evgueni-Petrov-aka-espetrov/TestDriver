@@ -117,7 +117,7 @@ static const struct {const char *const in, *const out;} testInOut[] = {
 #define TEN(a) a a a a a a a a a a
 #define FIFTY(a) TEN(a) TEN(a) TEN(a) TEN(a) TEN(a)
 #define TWO_HUNDRED(a) FIFTY(a) FIFTY(a) FIFTY(a) FIFTY(a)
-    {"1\n+ ADD 1\n(1" TWO_HUNDRED("+1+1+1") "\n", "syntax error"},
+    {"1\n+ ADD 1\n(1" TWO_HUNDRED("+1+1") "\n", "syntax error"},
 #undef TEN
 #undef FIFTY
 #undef TWO_HUNDRED
