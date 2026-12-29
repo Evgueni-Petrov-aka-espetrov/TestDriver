@@ -10,6 +10,9 @@ enum testConst
 
 static int testN = 0;
 
+static int feederBig(void);
+static int feederBig1(void);
+
 static const struct testInOut
 {
     int N, M;
@@ -21,6 +24,7 @@ static const struct testInOut
     int cnt;
     // Label of each vertex, in numerical order: the least vertex in its SCC.
     int component[18];
+    int (*largeFeeder)(void);
 
 } testInOut[] = {
     /*1*/ {3, 2, {{1, 2}, {2, 3}}, NULL, 3, {1, 2, 3}},
@@ -50,7 +54,14 @@ static const struct testInOut
     /*25*/ {18, 28, {{1, 5}, {1, 8}, {1, 15}, {2, 3}, {4, 3}, {4, 7}, {5, 8}, {6, 3}, {6, 5}, {7, 3}, {8, 9}, {9, 6}, {9, 10}, {9, 12}, {10, 7}, {10, 9}, {10, 11}, {11, 4}, {11, 18}, {12, 8}, {13, 12}, {13, 17}, {14, 10}, {16, 13}, {16, 15}, {17, 13}, {17, 14}, {17, 18}}, NULL, 12, {1, 2, 3, 4, 5, 5, 7, 5, 5, 5, 11, 5, 13, 14, 15, 16, 13, 18}},
     /*26*/ {18, 32, {{1, 5}, {1, 15}, {2, 5}, {2, 6}, {3, 4}, {4, 7}, {5, 1}, {5, 2}, {5, 8}, {6, 5}, {6, 7}, {8, 5}, {8, 12}, {8, 15}, {9, 10}, {9, 12}, {10, 7}, {11, 7}, {11, 14}, {12, 8}, {13, 9}, {13, 12}, {13, 14}, {13, 16}, {14, 10}, {14, 13}, {15, 8}, {15, 16}, {16, 12}, {17, 16}, {17, 18}, {18, 11}}, NULL, 10, {1, 1, 3, 4, 1, 1, 7, 1, 9, 10, 11, 1, 13, 13, 1, 1, 17, 18}},
     /*27*/ {18, 34, {{1, 2}, {2, 5}, {2, 6}, {3, 2}, {3, 4}, {4, 18}, {5, 6}, {6, 7}, {6, 9}, {7, 4}, {7, 6}, {7, 9}, {8, 9}, {8, 12}, {8, 15}, {9, 5}, {9, 12}, {10, 7}, {10, 11}, {10, 13}, {11, 4}, {11, 10}, {11, 18}, {13, 12}, {13, 14}, {14, 13}, {14, 18}, {15, 8}, {15, 16}, {16, 12}, {16, 18}, {17, 13}, {17, 18}, {18, 11}}, NULL, 8, {1, 2, 3, 4, 4, 4, 4, 8, 4, 4, 4, 12, 4, 4, 8, 16, 17, 4}},
-    /*28*/ {18, 23, {{1, 8}, {2, 3}, {2, 5}, {2, 6}, {3, 6}, {4, 3}, {5, 1}, {6, 5}, {6, 7}, {7, 4}, {7, 6}, {7, 11}, {8, 1}, {8, 12}, {11, 10}, {13, 12}, {13, 16}, {13, 17}, {14, 17}, {14, 18}, {15, 8}, {16, 17}, {17, 16}}, NULL, 13, {1, 2, 3, 3, 5, 3, 3, 1, 9, 10, 11, 12, 13, 14, 15, 16, 16, 18}}};
+    /*28*/ {18, 23, {{1, 8}, {2, 3}, {2, 5}, {2, 6}, {3, 6}, {4, 3}, {5, 1}, {6, 5}, {6, 7}, {7, 4}, {7, 6}, {7, 11}, {8, 1}, {8, 12}, {11, 10}, {13, 12}, {13, 16}, {13, 17}, {14, 17}, {14, 18}, {15, 8}, {16, 17}, {17, 16}}, NULL, 13, {1, 2, 3, 3, 5, 3, 3, 1, 9, 10, 11, 12, 13, 14, 15, 16, 16, 18}},
+    /*29*/ {N_MAX, 0, {{0}}, NULL, N_MAX, {0}, feederBig},
+    /*30*/ {N_MAX, 0, {{0}}, NULL, N_MAX, {0}, feederBig1},
+    /*31*/ {3, 2, {{1, 2}, {1, 2}}, "Bad number of edges", 0, {0}},
+    /*32*/ {3, 2, {{1, 2}, {2, 1}}, NULL, 2, {1, 1, 3}},
+    /*33*/ {3, 1, {{2, 2}}, NULL, 3, {1, 2, 3}},
+    /*34*/ {0, 0, {{0}}, NULL, 0, {0}},
+};
 
 static size_t LabMemoryLimit = MIN_PROCESS_RSS_BYTES;
 
@@ -126,17 +137,14 @@ static int Check(void)
         return -1;
     }
 
+    const struct testInOut* test = &testInOut[index];
     int ok;
-    if (index >= (int)(sizeof(testInOut) / sizeof(testInOut[0]))) {
-        ok = CheckComponents(out, N_MAX, N_MAX, NULL);
+    if (test->msg) {
+        char line[128];
+        ok = ScanChars(out, sizeof(line), line) == Pass && SameAnswer(test->msg, line);
     } else {
-        const struct testInOut* test = &testInOut[index];
-        if (test->msg) {
-            char line[128];
-            ok = ScanChars(out, sizeof(line), line) == Pass && SameAnswer(test->msg, line);
-        } else {
-            ok = CheckComponents(out, test->N, test->cnt, test->component);
-        }
+        const int* labels = test->largeFeeder ? NULL : test->component;
+        ok = CheckComponents(out, test->N, test->cnt, labels);
     }
 
     ok = ok && !HaveGarbageAtTheEnd(out);
@@ -197,47 +205,18 @@ static int feederBig1(void)
     return 0;
 }
 
-const TLabTest LabTests[] = {
-    {FeedFromArray, Check},  // 1
-    {FeedFromArray, Check},  // 2
-    {FeedFromArray, Check},  // 3
-    {FeedFromArray, Check},  // 4
-    {FeedFromArray, Check},  // 5
-    {FeedFromArray, Check},  // 6
-    {FeedFromArray, Check},  // 7
-    {FeedFromArray, Check},  // 8
-    {FeedFromArray, Check},  // 9
-    {FeedFromArray, Check},  // 10
-    {FeedFromArray, Check},  // 11
-    {FeedFromArray, Check},  // 12
-    {FeedFromArray, Check},  // 13
-    {FeedFromArray, Check},  // 14
-    {FeedFromArray, Check},  // 15
-    {FeedFromArray, Check},  // 16
-    {FeedFromArray, Check},  // 17
-    {FeedFromArray, Check},  // 18
-    {FeedFromArray, Check},  // 19
-    {FeedFromArray, Check},  // 20
-    {FeedFromArray, Check},  // 21
-    {FeedFromArray, Check},  // 22
-    {FeedFromArray, Check},  // 23
-    {FeedFromArray, Check},  // 24
-    {FeedFromArray, Check},  // 25
-    {FeedFromArray, Check},  // 26
-    {FeedFromArray, Check},  // 27
-    {FeedFromArray, Check},  // 28
-    {feederBig, Check},      // 29
-    {feederBig1, Check}        // 30
-};
-
 TLabTest GetLabTest(int testIdx)
 {
-    return LabTests[testIdx];
+    testN = testIdx;
+    TLabTest test = {FeedFromArray, Check};
+    if (testInOut[testIdx].largeFeeder)
+        test.Feeder = testInOut[testIdx].largeFeeder;
+    return test;
 }
 
 int GetTestCount(void)
 {
-    return sizeof(LabTests) / sizeof(LabTests[0]);
+    return sizeof(testInOut) / sizeof(testInOut[0]);
 }
 
 const char *GetTesterName(void)
