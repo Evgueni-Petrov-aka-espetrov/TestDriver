@@ -337,7 +337,7 @@ static int Check(void) {
     if (message != NULL) { // test error message
         char bufMsg[128] = {0};
         status = ScanChars(out, sizeof(bufMsg), bufMsg);
-        if (status == Pass && _strnicmp(message, bufMsg, strlen(message)) != 0) {
+        if (status == Pass && !SameAnswer(message, bufMsg)) {
             printf("wrong output -- ");
             status = Fail;
         }

@@ -125,17 +125,33 @@ int main(int argc, char* argv[]) {
 }
 
 int HaveGarbageAtTheEnd(FILE* out) {
-    while (1) {
-        char c;
-        int status = fscanf(out, "%c", &c);
-        if (status < 0) {
-            return 0;
-        }
-        if (!strchr(" \t\r\n", c)) {
+    int c;
+    while ((c = fgetc(out)) != EOF) {
+        if (c == 0 || !strchr(" \t\r\n", c)) {
             PrintWithoutBuffering("garbage at the end -- ");
             return 1;
         }
     }
+    return ferror(out) != 0;
+}
+
+int SameAnswer(const char* expected, const char* actual) {
+    const size_t n = strlen(expected);
+    return n == strlen(actual) && _strnicmp(expected, actual, n) == 0;
+}
+
+// Compare the entire transcript, including line breaks between records.
+int CheckText(FILE* out, const char* expected) {
+    for (; *expected; ++expected) {
+        int c = fgetc(out);
+        if (c == '\r' && *expected == '\n') {
+            c = fgetc(out);
+        }
+        if (c != (unsigned char)*expected) {
+            return 0;
+        }
+    }
+    return !HaveGarbageAtTheEnd(out);
 }
 
 const char Pass[] = "PASSED";
@@ -185,14 +201,23 @@ const char* ScanInt(FILE* out, int* a) {
 }
 
 const char* ScanChars(FILE* out, size_t bufferSize, char* buffer) {
-    if (fgets(buffer, bufferSize, out) == NULL) {
+    size_t n = 0;
+    int c;
+    while ((c = fgetc(out)) != EOF && c != '\n') {
+        if (c == 0 || n + 1 >= bufferSize) {
+            PrintWithoutBuffering("bad output line -- ");
+            return Fail;
+        }
+        buffer[n++] = (char)c;
+    }
+    if (ferror(out) || (c == EOF && n == 0)) {
         PrintWithoutBuffering("no output -- ");
         return Fail;
     }
-    char* newlinePtr = strchr(buffer, '\n');
-    if (newlinePtr != NULL) {
-        *newlinePtr = '\0';
+    while (n && strchr(" \t\r", buffer[n - 1])) {
+        --n;
     }
+    buffer[n] = '\0';
     return Pass;
 }
 

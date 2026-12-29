@@ -58,26 +58,7 @@ static int CheckFromArray(void) {
         return -1; 
     }
 
-    char buffer[4096];
-    size_t idx = 0;
-    int c;
-    while (idx < sizeof(buffer) - 1 && (c = fgetc(out)) != EOF) {
-        buffer[idx++] = (char)c;
-    }
-    buffer[idx] = '\0';
-
-    while (idx > 0 && (buffer[idx-1] == '\n' || buffer[idx-1] == '\r')) {
-        buffer[--idx] = '\0';
-    }
-
-    const char* status = Pass;
-    if (strcmp(buffer, testInOut[testN].out) != 0) {
-        status = Fail;
-    }
-    if (status == Pass && HaveGarbageAtTheEnd(out)) {
-        status = Fail;
-    }
-
+    const char* status = CheckText(out, testInOut[testN].out) ? Pass : Fail;
     fclose(out);
     printf("%s\n", status);
     ++testN;

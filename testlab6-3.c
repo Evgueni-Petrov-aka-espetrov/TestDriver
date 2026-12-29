@@ -41,42 +41,30 @@ static const struct {const char *const in; const char *const out1; int out2;} te
     {"4\ndislike\ndisagree\ndisappear\ndisrupt\ndi\n", "dislike disagree disappear disrupt", 6},
 };
 
-static bool Equal(char *const string, const char *const pattern) {
-    size_t lenString = strlen(string);
-    size_t lenPattern = strlen(pattern);
-    if (lenString == 0) {
+// Each word must occur exactly once, in any order.
+static bool Equal(char* string, const char* pattern) {
+    char remaining[BUFF_SIZE];
+    if (strlen(pattern) >= sizeof(remaining)) {
         return false;
     }
-    if (string[lenString - 1] == ' ') {
-        string[lenString - 1] = '\0';
-        lenString--;
-    }
-    if (lenString != lenPattern) {
-        return false;
-    }
-    if (strchr(pattern, ' ') != NULL) {
-        const char *begin = pattern;
-        char *spacePointer = strchr(begin, ' ');
-        while (spacePointer != NULL) {
-            char word[BUFF_SIZE] = "";
-            strncpy(word, begin, spacePointer - begin);
-            if (strstr(string, word) == NULL) {
-                return false;
+    strcpy(remaining, pattern);
+    for (char* word = strtok(string, " \t"); word; word = strtok(NULL, " \t")) {
+        const size_t len = strlen(word);
+        char* start = remaining;
+        while (*start) {
+            start += strspn(start, " ");
+            const size_t n = strcspn(start, " ");
+            if (n == len && memcmp(start, word, len) == 0) {
+                break;
             }
-            begin = spacePointer + 1;
-            spacePointer = strchr(begin, ' ');
+            start += n;
         }
-        if (strstr(string, begin) == NULL) {
+        if (!*start) {
             return false;
         }
-    } else {
-        for (size_t i = 0; i < lenString; i++) {
-            if (string[i] != pattern[i]) {
-                return false;
-            }
-        }
+        memset(start, ' ', len);
     }
-    return true;
+    return remaining[strspn(remaining, " ")] == '\0';
 }
 
 static bool Check(const char *const firstAns, const int secondAns, FILE *stream) {

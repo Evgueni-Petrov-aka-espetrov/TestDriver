@@ -69,8 +69,7 @@ static int CheckFromArray(void) {
     for (int i = 0; i < testInOut[testN].n; ++i) {
         char perm[32];
         status = ScanChars(out, sizeof(perm), perm);
-        const size_t refLen = strlen(testInOut[testN].out[i]);
-        if (status == Pass && strncmp(testInOut[testN].out[i], perm, refLen) != 0) {
+        if (status != Pass || strcmp(testInOut[testN].out[i], perm) != 0) {
             status = Fail;
             printf("wrong output -- ");
             break;

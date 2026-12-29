@@ -108,7 +108,7 @@ static int CheckFromArray(void)
         char error[128] = {0};
         const char* status = ScanChars(out, sizeof(error), error);
         
-        if (status == Pass &&  _strnicmp(testInOut[testN].outError, error, strlen(error)) != 0) {
+        if (status == Pass &&  !SameAnswer(testInOut[testN].outError, error)) {
             status = Fail;
         }
         

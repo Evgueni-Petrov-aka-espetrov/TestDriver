@@ -86,37 +86,18 @@ static int CheckFromArray(void) {
         currentTest++;
         return -1;
     }
-    int knapsackCost = 0;
-    const char* result = ScanInt(stream.Out, &knapsackCost);
-    if (result != Pass) {
-        return 1;
+    const TTestPackage* test = &TestData.Tests[currentTest++];
+    int value;
+    int ok = ScanInt(stream.Out, &value) == Pass && value == test->KnapsackCost;
+    for (size_t i = 0; ok && i < test->CountResultItems; ++i) {
+        int weight, cost;
+        ok = ScanIntInt(stream.Out, &weight, &cost) == Pass &&
+             weight == test->Result[i].Weight && cost == test->Result[i].Cost;
     }
-    if (knapsackCost != TestData.Tests[currentTest].KnapsackCost) {
-        printf("Wrong knapsack cost output. Found %d, but excepted %d. -- Failed\n", knapsackCost, TestData.Tests[currentTest].KnapsackCost);
-        return 1;
-    }
-    
-    int weight = 0, cost = 0;
-    size_t readItemsCount = 0;
-    while(fscanf(stream.Out, "%d %d", &weight, &cost) == 2) {
-        if (readItemsCount >= TestData.Tests[currentTest].CountResultItems) {
-            printf("Output too long -- failed\n");
-            return 1;
-        }
-        if (TestData.Tests[currentTest].Result[readItemsCount].Weight != weight || TestData.Tests[currentTest].Result[readItemsCount].Cost != cost) {
-            printf("Wrong item output. Found %d %d, but excepted %d %d. -- Failed\n", weight, cost, TestData.Tests[currentTest].Result[readItemsCount].Weight, TestData.Tests[currentTest].Result[readItemsCount].Cost);
-            return 1;
-        }
-        ++readItemsCount;
-    }
-    if (readItemsCount < TestData.Tests[currentTest].CountResultItems) {
-        printf("Output too short -- Failed\n");
-        return 1;
-    }
-    printf("PASSED\n");
-    ++currentTest;
+    ok = ok && !HaveGarbageAtTheEnd(stream.Out);
     fclose(stream.Out);
-    return 0;
+    printf("%s\n", ok ? Pass : Fail);
+    return !ok;
 }
 
 const TLabTest labTests[] = {
