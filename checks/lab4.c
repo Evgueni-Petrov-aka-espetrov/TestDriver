@@ -13,7 +13,11 @@ int main(void) {
             REQUIRE(expr != NULL);
             ++expr;
         }
-        REQUIRE(strcspn(expr, "\r\n") <= 1000);
+        size_t length = strcspn(expr, "\r\n");
+        REQUIRE(length <= 1000);
+        if (i == 49) {
+            REQUIRE(length == 1000);
+        }
     }
     return 0;
 }

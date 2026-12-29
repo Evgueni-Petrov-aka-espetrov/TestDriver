@@ -116,11 +116,16 @@ static const struct {const char *const in, *const out;} testInOut[] = {
     "+1+1+1+1+1+1+1+1+1+1+1+99\n", "598"},
 #define TEN(a) a a a a a a a a a a
 #define FIFTY(a) TEN(a) TEN(a) TEN(a) TEN(a) TEN(a)
-#define TWO_HUNDRED(a) FIFTY(a) FIFTY(a) FIFTY(a) FIFTY(a)
-    {"1\n+ ADD 1\n(1" TWO_HUNDRED("+1+1") "\n", "syntax error"},
+#define NINE(a) a a a a a a a a a
+#define FORTY(a) TEN(a) TEN(a) TEN(a) TEN(a)
+#define FOUR_HUNDRED(a) TEN(FORTY(a))
+    // Exactly 1000 characters, with an unmatched opening parenthesis.
+    {"1\n+ ADD 1\n(1" FOUR_HUNDRED("+1") FIFTY("+1") FORTY("+1") NINE("+1") "\n", "syntax error"},
 #undef TEN
 #undef FIFTY
-#undef TWO_HUNDRED
+#undef FOUR_HUNDRED
+#undef FORTY
+#undef NINE
     { "0\n(123)456\n", "syntax error" },
     { "0\n123(456)\n", "syntax error" },
     { "0\n(12)(34)\n", "syntax error" },
