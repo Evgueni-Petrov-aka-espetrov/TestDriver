@@ -103,13 +103,14 @@ static int feederBig(void)
     FILE *const in = fopen("in.txt", "w+");
     int i;
     int T = 2;
+    const int count = 2000000;
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
         return -1;
     }
     fprintf(in, "%d\n", T);
-    fprintf(in, "2000000\n");
-    for (i = 0; i < 2000000; i++) {
+    fprintf(in, "%d\n", count);
+    for (i = 0; i < count; i++) {
         if (fprintf(in, "%d ", i) < 0) {
             printf("can't create in.txt. No space on disk?\n");
             fclose(in);
@@ -118,7 +119,7 @@ static int feederBig(void)
     }
     fprintf(in, "\n");
     fclose(in);
-    LabMemoryLimit = 20000000*((sizeof(int)+T-2)/(T-1)+sizeof(int)+2*GetLabPointerSize())+MIN_PROCESS_RSS_BYTES;
+    LabMemoryLimit = count*((sizeof(int)+T-2)/(T-1)+sizeof(int)+2*GetLabPointerSize())+MIN_PROCESS_RSS_BYTES;
     return 0;
 }
 

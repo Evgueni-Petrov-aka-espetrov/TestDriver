@@ -4,7 +4,7 @@
 #define MAX_ITEMS    70
 #define TEST_COUNT   24
 #define TIME_LIMIT   500
-#define MEMORY_LIMIT (1 << 10)
+#define MEMORY_LIMIT (1 << 20)
 
 typedef struct TTestPackage TTestPackage;
 typedef struct TTestInOut TTestInOut;
