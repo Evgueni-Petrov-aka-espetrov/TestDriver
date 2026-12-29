@@ -64,7 +64,8 @@ static int Normalize(char* number) {
         return 1;
     }
     char* end = dot + strlen(dot);
-    if (end == dot + 1 || end - dot > 13) {
+    if (dot == number || dot != number + strspn(number, "0123456789abcdefABCDEF") ||
+        end == dot + 1 || end - dot > 13) {
         return 0;
     }
     while (end[-1] == '0') {
