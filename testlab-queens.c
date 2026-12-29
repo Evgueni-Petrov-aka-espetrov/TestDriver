@@ -331,7 +331,7 @@ bool checkOutput(char output[MAX_SIZE][MAX_SIZE]) {
                     return false;
                 }
             }
-            if (output[i][j] != '.' && output[i][j] != 'X' && output[i][j] != '\n') {
+            if (output[i][j] != '.' && output[i][j] != 'X') {
                 return false;
             }
         }
@@ -378,52 +378,25 @@ static int CheckFromArray(void) {
         return -1;
     }
 
-    char line[5];
-    fgets(line, sizeof(line), out);
-
-    if (testInOut[testN].out == 0) {
-
-        if (strcmp(line, "NO\n") != 0) {
-            printf("FAILED\n");
-            fclose(out);
-            testN++;
-            return 1;
-        }
-
-        printf("PASSED\n");
-        fclose(out);
-        testN++;
-        return 0;
-    }
-
-    if (testInOut[testN].out == 1) {
-
-        if (strcmp(line, "YES\n") != 0) {
-            printf("FAILED\n");
-            fclose(out);
-            testN++;
-            return 1;
-        }
-
+    char line[32];
+    int ok = ScanChars(out, sizeof(line), line) == Pass &&
+             strcmp(line, testInOut[testN].out ? "YES" : "NO") == 0;
+    if (ok && testInOut[testN].out) {
         char output[MAX_SIZE][MAX_SIZE];
-        for (int i = 0; i < testInOut[testN].rows; i++) {
-            fgets(output[i], MAX_SIZE, out);
+        for (int i = 0; i < testInOut[testN].rows; ++i) {
+            if (ScanChars(out, MAX_SIZE, output[i]) != Pass ||
+                strlen(output[i]) != (size_t)testInOut[testN].cols) {
+                ok = 0;
+                break;
+            }
         }
-
-        if (checkOutput(output)) {
-            printf("PASSED\n");
-            fclose(out);
-            testN++;
-            return 0;
-        }
-
-        printf("FAILED\n");
-        fclose(out);
-        testN++;
-        return 1;
+        ok = ok && checkOutput(output);
     }
-
-    return -1;
+    ok = ok && !HaveGarbageAtTheEnd(out);
+    fclose(out);
+    printf("%s\n", ok ? Pass : Fail);
+    ++testN;
+    return !ok;
 }
 
 const TLabTest LabTests[] = {

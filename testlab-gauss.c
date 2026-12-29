@@ -68,7 +68,7 @@ static int CheckFromArray(void) {
     }
     char buf[128] = {0};
     const char* status = ScanChars(out, sizeof(buf), buf);
-    if (status == Pass && _strnicmp(testInOut[testN].out, buf, strlen(testInOut[testN].out)) != 0) {
+    if (status == Pass && !SameAnswer(testInOut[testN].out, buf)) {
         printf("wrong output -- ");
         status = Fail;
     }

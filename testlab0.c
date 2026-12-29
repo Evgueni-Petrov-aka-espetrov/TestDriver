@@ -57,6 +57,27 @@ static int FeedFromArray(void) {
     return 0;
 }
 
+// Ignore zeros only at the end of the fractional part.
+static int Normalize(char* number) {
+    char* dot = strchr(number, '.');
+    if (!dot) {
+        return 1;
+    }
+    char* end = dot + strlen(dot);
+    if (dot == number || dot != number + strspn(number, "0123456789abcdefABCDEF") ||
+        end == dot + 1 || end - dot > 13) {
+        return 0;
+    }
+    while (end[-1] == '0') {
+        --end;
+    }
+    if (end == dot + 1) {
+        --end;
+    }
+    *end = '\0';
+    return 1;
+}
+
 static int CheckFromArray(void) {
     FILE* const out = fopen("out.txt", "r");
     if (out == NULL) {
@@ -66,13 +87,13 @@ static int CheckFromArray(void) {
     }
     char buf[128] = {0};
     const char* status = ScanChars(out, sizeof(buf), buf);
-    fclose(out);
-    if (status == Pass && strchr(buf, '.')) {
-        strncpy(buf + strlen(buf), "0000""0000""0000""0000""0000""0000""0000""0000", sizeof(buf) - strlen(buf) - 1);
-    }
-    if (status == Pass && _strnicmp(testInOut[testN].out, buf, strlen(testInOut[testN].out)) != 0) {
+    char expected[128];
+    strcpy(expected, testInOut[testN].out);
+    if (status == Pass && (!Normalize(buf) || !Normalize(expected) ||
+                           !SameAnswer(expected, buf) || HaveGarbageAtTheEnd(out))) {
         status = Fail;
     }
+    fclose(out);
     printf("%s\n", status);
     ++testN;
     return status == Fail;

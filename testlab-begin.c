@@ -37,7 +37,10 @@ static const struct {const char *const in, *const out;} testInOut[] = {
     {"5\n2000000000 2000000000 2000000000 -2000000000 -2000000000\n", "2000000000"},
     {"5\n-2000000000 -2000000000 -2000000000 2000000000 2000000000\n", "-2000000000"},
     {"2\n200000000000000000000000 -200000000000000000000000\n", "bad input"},
-    {"1\n2 3 4 5\n", "2"},
+    {"1\n2 3 4 5\n", "bad input"},
+    {"2\n1 2x\n", "bad input"},
+    {"1\n-17\n", "-17"},
+    {"3\n2147483647 1 -1\n", "2147483647"},
 };
 
 static int FeedFromArray(void) {
@@ -60,10 +63,7 @@ static int CheckFromArray(void) {
     }
     char buf[128] = {0};
     const char* status = ScanChars(out, sizeof(buf), buf);
-    if (status == Pass && strchr(buf, '.')) {
-        strncpy(buf + strlen(buf), "0000""0000""0000""0000""0000""0000""0000""0000", sizeof(buf) - strlen(buf) - 1);
-    }
-    if (status == Pass && _strnicmp(testInOut[testN].out, buf, strlen(testInOut[testN].out)) != 0) {
+    if (status == Pass && !SameAnswer(testInOut[testN].out, buf)) {
         status = Fail;
     }
     if (status == Pass && HaveGarbageAtTheEnd(out)) {

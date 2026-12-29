@@ -21,7 +21,8 @@ static const struct {const char *const in, *const out[16]; int n;} testInOut[] =
     {"987654321098765432109876543210\n1\n", {"bad input"}, 1},
     {"012 3\n1\n", {"bad input"}, 1},
     {"89\n2000000000\n", {"98"}, 1},
-    {"625431\n1\n", {"631245"}, 1}
+    {"625431\n1\n", {"631245"}, 1},
+    {"\n1\n", {"bad input"}, 1}
 };
 
 static int FeedFromArray(void) {
@@ -46,8 +47,7 @@ static int CheckFromArray(void) {
     for (int i = 0; i < testInOut[testN].n; ++i) {
         char perm[32];
         status = ScanChars(out, sizeof(perm), perm);
-        const size_t refLen = strlen(testInOut[testN].out[i]);
-        if (status == Pass && strncmp(testInOut[testN].out[i], perm, refLen) != 0) {
+        if (status != Pass || strcmp(testInOut[testN].out[i], perm) != 0) {
             status = Fail;
             printf("wrong output -- ");
             break;

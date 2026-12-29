@@ -86,14 +86,14 @@ static int CheckFromArray(void)
     const char* fact = Pass;
     char buf1[128] = {0};
     fact = ScanChars(out, sizeof(buf1), buf1);
-    if (fact == Pass && _strnicmp(testInOut[testN].out1, buf1, strlen(testInOut[testN].out1)) != 0) {
+    if (fact == Pass && !SameAnswer(testInOut[testN].out1, buf1)) {
         fact = Fail;
     }
     if (fact == Pass && testInOut[testN].out2 != NULL) { // check path
         char buf2[128] = {0};
         fact = ScanChars(out, sizeof(buf2), buf2);
-        if (fact == Pass && _strnicmp(testInOut[testN].out2, buf2, strlen(testInOut[testN].out2)) != 0) {
-            if (testInOut[testN].out20 == NULL || _strnicmp(testInOut[testN].out20, buf2, strlen(testInOut[testN].out20)) != 0) {
+        if (fact == Pass && !SameAnswer(testInOut[testN].out2, buf2)) {
+            if (testInOut[testN].out20 == NULL || !SameAnswer(testInOut[testN].out20, buf2)) {
                 printf("wrong output -- ");
                 fact = Fail;
             }
@@ -196,7 +196,7 @@ static int checkerBig1(void)
     FILE *const out = fopen("out.txt", "r");
     int i;
     const char* message = Pass;
-    int p[2501], v1 = 1, v2 = 1; // two shortest paths exist
+    int p, v1 = 1, v2 = 1; // two shortest paths exist
     if (!out) {
         printf("can't open out.txt\n");
         testN++;
@@ -216,23 +216,16 @@ static int checkerBig1(void)
     }
     if (message == Pass) {
         for (i = 0; i < 2501; i++) {
-            message = ScanInt(out, &p[i]);
+            message = ScanInt(out, &p);
             if (message != Pass) {
                 break;
             }
-        }
-        for (i = 0; i < 2501; i++)
-            if (p[i] != 2501-i) { // 2501 2500 2499 ... 1
+            if (p != 2501 - i) {
                 v1 = 0;
-                break;
             }
-        for (i = 0; i < 2500; i++)
-            if (p[i] != 2501+i) { // 2501 2502 ... 4999 5000 1
+            if (p != (i == 2500 ? 1 : 2501 + i)) {
                 v2 = 0;
-                break;
             }
-        if (p[2500] != 1) {
-            v2 = 0;
         }
         if (v1 == 0 && v2 == 0) {
             printf("wrong output -- ");

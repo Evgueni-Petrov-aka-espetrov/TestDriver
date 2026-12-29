@@ -102,3 +102,19 @@ endforeach()
 
 add_custom_target(testlab3-1 ALL COMMAND ${CMAKE_COMMAND} -E create_symlink testlab3-0 testlab3-1)
 add_custom_target(testlab8-1 ALL COMMAND ${CMAKE_COMMAND} -E create_symlink testlab8-0 testlab8-1)
+
+# The checkers and their regression tests share the same scanner and status codes.
+add_library(checkDriver STATIC testDriver.c)
+target_compile_definitions(checkDriver PRIVATE main=TestDriverMain)
+set_compiler_settings(checkDriver EXTENSIONS YES)
+foreach(lab lab-begin lab0 lab2 lab4 lab6-3 lab9 labkosorajo lab-ray)
+    set(target check-${lab})
+    add_executable(${target} checks/${lab}.c)
+    set_compiler_settings(${target} EXTENSIONS NO)
+    target_link_libraries(${target} PRIVATE checkDriver)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${target}-files")
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${target}-files"
+        ENVIRONMENT "RANDOM_SEED=42")
+endforeach()

@@ -69,8 +69,7 @@ static int CheckFromArray(void) {
     for (int i = 0; i < testInOut[testN].n; ++i) {
         char perm[32];
         status = ScanChars(out, sizeof(perm), perm);
-        const size_t refLen = strlen(testInOut[testN].out[i]);
-        if (status == Pass && strncmp(testInOut[testN].out[i], perm, refLen) != 0) {
+        if (status != Pass || strcmp(testInOut[testN].out[i], perm) != 0) {
             status = Fail;
             printf("wrong output -- ");
             break;
@@ -85,213 +84,111 @@ static int CheckFromArray(void) {
     return status == Fail;
 }
 
-static int FeederBigSquare(void) {
-    FILE *const in = fopen("in.txt", "w");
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
+enum { Cell = 5, QueryCount = 4000 };
+static const char* expected[QueryCount];
+
+// The eight vertices cut just the four corners off a 4 by 4 integer grid.
+// The edge of a hole is excluded from the result.
+static int InHole(int x, int y, const unsigned char* used, int width, int height) {
+    if (x < 1 || y < 1) {
+        return 0;
     }
-    fflush(stdout);
+    int column = (x - 1) / Cell, row = (y - 1) / Cell;
+    if (column >= width || row >= height || !used[row * width + column]) {
+        return 0;
+    }
+    int dx = (x - 1) % Cell, dy = (y - 1) % Cell;
+    return dx <= 3 && dy <= 3 && (dx == 1 || dx == 2 || dy == 1 || dy == 2);
+}
 
-    DWORD t = GetTickCount();
-    InitializeRandomSeed();
-
-    printf("Creating large test, to reproduce failure locally, set env var RANDOM_SEED to %u before running tests, ", g_randomSeed);
-
+static void WriteSquare(FILE* in) {
     fprintf(in, "16000\n");
-    for (int y = 0; y < 4000; ++y) {
-        fprintf(in, "0 %d\n", y);
-    }
-    for (int x = 0; x < 4000; ++x) {
-        fprintf(in, "%d 4000\n", x);
-    }
-    for (int y = 4000; y > 0; --y) {
-        fprintf(in, "4000 %d\n", y);
-    }
-    for (int x = 4000; x > 0; --x) {
-        fprintf(in, "%d 0\n", x);
-    }
+    for (int y = 0; y < 4000; ++y) fprintf(in, "0 %d\n", y);
+    for (int x = 0; x < 4000; ++x) fprintf(in, "%d 4000\n", x);
+    for (int y = 4000; y > 0; --y) fprintf(in, "4000 %d\n", y);
+    for (int x = 4000; x > 0; --x) fprintf(in, "%d 0\n", x);
+}
 
-    fprintf(in, "1000\n");
+static void WriteTriangle(FILE* in) {
+    fprintf(in, "16000\n");
+    for (int y = 1; y <= 6000; ++y) fprintf(in, "0 %d\n", y);
+    for (int i = 1; i <= 2000; ++i) fprintf(in, "%d %d\n", 4 * i, 6000 - 3 * i);
+    for (int x = 7999; x >= 0; --x) fprintf(in, "%d 0\n", x);
+}
 
-    const int cell_size = 5;
-    const int grid_size = (4000 - 4) / cell_size;
-    const int grid_area = grid_size * grid_size;
+static int FeedLarge(int triangle) {
+    const int width = ((triangle ? 8000 : 4000) - 4) / Cell;
+    const int height = ((triangle ? 6000 : 4000) - 4) / Cell;
     const int dx[8] = {1, 2, 3, 3, 2, 1, 0, 0};
     const int dy[8] = {0, 0, 1, 2, 3, 3, 2, 1};
-
-    int *used = malloc(grid_area * sizeof(int));
+    unsigned char* used = calloc((size_t)width * height, 1);
     if (!used) {
         return -1;
     }
-    memset(used, 0, grid_area * sizeof(int));
+    FILE* in = fopen("in.txt", "w");
+    if (!in) {
+        free(used);
+        printf("can't create in.txt\n");
+        return -1;
+    }
+    InitializeRandomSeed();
+    printf("Creating large test, RANDOM_SEED=%u... ", g_randomSeed);
+    if (triangle) {
+        WriteTriangle(in);
+    } else {
+        WriteSquare(in);
+    }
 
-    int placed = 0;
-    while (placed < 1000) {
-        int ix = rand() % grid_size;
-        int iy = rand() % grid_size;
-        int index = iy * grid_size + ix;
+    fprintf(in, "1000\n");
+    for (int placed = 0; placed < 1000;) {
+        int col = rand() % width;
+        int row = rand() % height;
+        int index = row * width + col;
         if (used[index]) continue;
         used[index] = 1;
-
-        int x_base = 1 + ix * cell_size;
-        int y_base = 1 + iy * cell_size;
-
         fprintf(in, "8\n");
         for (int k = 0; k < 8; ++k) {
-            fprintf(in, "%d %d\n", x_base + dx[k], y_base + dy[k]);
+            fprintf(in, "%d %d\n", 1 + col * Cell + dx[k], 1 + row * Cell + dy[k]);
         }
         ++placed;
     }
 
-    for (int i = 0; i < 4000; ++i) {
-        int x = (rand() % 6001) - 1000;
-        int y = (rand() % 6001) - 1000;
+    for (int i = 0; i < QueryCount; ++i) {
+        int x = triangle ? rand() % 10001 - 2000 : rand() % 6001 - 1000;
+        int y = triangle ? rand() % 10001 - 2000 : rand() % 6001 - 1000;
+        int inside = x >= 0 && y >= 0 &&
+                     (triangle ? 3 * x + 4 * y <= 24000 : x <= 4000 && y <= 4000);
+        expected[i] = inside && !InHole(x, y, used, width, height) ? "IN" : "OUT";
         fprintf(in, "%d %d\n", x, y);
     }
-
-    fclose(in);
     free(used);
-
-    t = RoundUptoThousand(GetTickCount() - t);
-    printf("done in T=%u seconds. Starting exe with timeout 3... ", (unsigned)(t / 1000));
-    fflush(stdout);
-    return 0;
+    int failed = ferror(in);
+    return fclose(in) || failed ? -1 : 0;
 }
 
+static int FeederBigSquare(void) { return FeedLarge(0); }
+static int FeederBigTriangle(void) { return FeedLarge(1); }
 
-static int CheckerBigSquare(void) {
-    FILE *const out = fopen("out.txt", "r");
+static int CheckLarge(void) {
+    FILE* out = fopen("out.txt", "r");
     if (!out) {
         printf("can't open out.txt\n");
-        testN++;
         return -1;
     }
-
-    const char* status = Pass;
-
-    for (int i = 0; i < 4000; ++i) {
-        char line[256];
-        if (ScanChars(out, sizeof(line), line) != Pass) {
-            status = Fail;
+    int ok = 1;
+    for (int i = 0; i < QueryCount; ++i) {
+        char line[32];
+        if (ScanChars(out, sizeof(line), line) != Pass || strcmp(line, expected[i]) != 0) {
+            printf("wrong answer for point %d -- ", i + 1);
+            ok = 0;
             break;
         }
     }
-
-    if (status == Pass && HaveGarbageAtTheEnd(out)) {
-        status = Fail;
-    }
-
+    ok = ok && !HaveGarbageAtTheEnd(out);
     fclose(out);
-
-    printf("%s\n", status);
+    printf("%s\n", ok ? Pass : Fail);
     ++testN;
-    return status == Fail;
-}
-
-static int FeederBigTriangle(void) {
-    FILE *const in = fopen("in.txt", "w");
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
-    }
-    fflush(stdout);
-
-    DWORD t = GetTickCount();
-    InitializeRandomSeed();
-
-    printf("Creating large test, to reproduce failure locally, set env var RANDOM_SEED to %u before running tests, ", g_randomSeed);
-
-    int total_vertices = 16000;
-    fprintf(in, "%d\n", total_vertices);
-    for (int y = 0; y < 6000; ++y) {
-        fprintf(in, "0 %d\n", y);
-    }
-
-    for (int i = 1; i <= 2000; ++i) {
-        int x = 4 * i;
-        int y = 6000 - 3 * i;
-        fprintf(in, "%d %d\n", x, y);
-    }
-
-    for (int x = 7999; x >= 0; --x) {
-        fprintf(in, "%d 0\n", x);
-    }
-
-    fprintf(in, "1000\n");
-
-    const int cell_size = 5;
-    int grid_w = (8000 - 4) / cell_size;
-    int grid_h = (6000 - 4) / cell_size;
-    const int dx[8] = {1, 2, 3, 3, 2, 1, 0, 0};
-    const int dy[8] = {0, 0, 1, 2, 3, 3, 2, 1};
-
-    int grid_area = grid_w * grid_h;
-    unsigned char *used = malloc(grid_area);
-    if (!used) {
-        return -1;
-    }
-    memset(used, 0, grid_area);
-
-    int placed = 0;
-    while (placed < 1000) {
-        int ix = rand() % grid_w;
-        int iy = rand() % grid_h;
-        int index = iy * grid_w + ix;
-        if (used[index]) continue;
-        used[index] = 1;
-
-        int xb = 1 + ix * cell_size;
-        int yb = 1 + iy * cell_size;
-        fprintf(in, "8\n");
-        for (int k = 0; k < 8; ++k) {
-            fprintf(in, "%d %d\n", xb + dx[k], yb + dy[k]);
-        }
-        placed++;
-    }
-
-    for (int i = 0; i < 4000; ++i) {
-        int xq = (rand() % 10001) - 2000;
-        int yq = (rand() % 10001) - 2000;
-        fprintf(in, "%d %d\n", xq, yq);
-    }
-
-    fclose(in);
-    free(used);
-
-    t = RoundUptoThousand(GetTickCount() - t);
-    printf("done in T=%u seconds. Starting exe with timeout 3... ", (unsigned)(t / 1000));
-    return 0;
-}
-
-
-static int CheckerBigTriangle(void) {
-    FILE *const out = fopen("out.txt", "r");
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
-        return -1;
-    }
-
-    const char* status = Pass;
-
-    for (int i = 0; i < 4000; ++i) {
-        char line[256];
-        if (ScanChars(out, sizeof(line), line) != Pass) {
-            status = Fail;
-            break;
-        }
-    }
-
-    if (status == Pass && HaveGarbageAtTheEnd(out)) {
-        status = Fail;
-    }
-
-    fclose(out);
-
-    printf("%s\n", status);
-    ++testN;
-    return status == Fail;
+    return !ok;
 }
 
 const TLabTest LabTests[] = {
@@ -318,8 +215,8 @@ const TLabTest LabTests[] = {
     {FeedFromArray, CheckFromArray}, //21
     {FeedFromArray, CheckFromArray}, //22
     {FeedFromArray, CheckFromArray}, //23
-    {FeederBigSquare, CheckerBigSquare}, //24
-    {FeederBigTriangle, CheckerBigTriangle} //25
+    {FeederBigSquare, CheckLarge}, //24
+    {FeederBigTriangle, CheckLarge} //25
 };
 
 TLabTest GetLabTest(int testIdx) {

@@ -2,14 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
-#include <time.h>
 
 #define BUFF_SIZE 256
 #define ALPHABET_SIZE 26
 #define MAX_WORD_LENGTH 10000
 
 static int testN = 0;
-static int testTimeOut = CLOCKS_PER_SEC * 3;
+static int testTimeOut = 3000;
 static size_t LabMemoryLimit = MIN_PROCESS_RSS_BYTES;
 
 static const struct {const char *const in; const char *const out1; int out2;} testInOut[] = {
@@ -41,42 +40,30 @@ static const struct {const char *const in; const char *const out1; int out2;} te
     {"4\ndislike\ndisagree\ndisappear\ndisrupt\ndi\n", "dislike disagree disappear disrupt", 6},
 };
 
-static bool Equal(char *const string, const char *const pattern) {
-    size_t lenString = strlen(string);
-    size_t lenPattern = strlen(pattern);
-    if (lenString == 0) {
+// Each word must occur exactly once, in any order.
+static bool Equal(char* string, const char* pattern) {
+    char remaining[BUFF_SIZE];
+    if (strlen(pattern) >= sizeof(remaining)) {
         return false;
     }
-    if (string[lenString - 1] == ' ') {
-        string[lenString - 1] = '\0';
-        lenString--;
-    }
-    if (lenString != lenPattern) {
-        return false;
-    }
-    if (strchr(pattern, ' ') != NULL) {
-        const char *begin = pattern;
-        char *spacePointer = strchr(begin, ' ');
-        while (spacePointer != NULL) {
-            char word[BUFF_SIZE] = "";
-            strncpy(word, begin, spacePointer - begin);
-            if (strstr(string, word) == NULL) {
-                return false;
+    strcpy(remaining, pattern);
+    for (char* word = strtok(string, " \t"); word; word = strtok(NULL, " \t")) {
+        const size_t len = strlen(word);
+        char* start = remaining;
+        while (*start) {
+            start += strspn(start, " ");
+            const size_t n = strcspn(start, " ");
+            if (n == len && memcmp(start, word, len) == 0) {
+                break;
             }
-            begin = spacePointer + 1;
-            spacePointer = strchr(begin, ' ');
+            start += n;
         }
-        if (strstr(string, begin) == NULL) {
+        if (!*start) {
             return false;
         }
-    } else {
-        for (size_t i = 0; i < lenString; i++) {
-            if (string[i] != pattern[i]) {
-                return false;
-            }
-        }
+        memset(start, ' ', len);
     }
-    return true;
+    return remaining[strspn(remaining, " ")] == '\0';
 }
 
 static bool Check(const char *const firstAns, const int secondAns, FILE *stream) {
@@ -159,12 +146,18 @@ static int CheckFromArray(void) {
     }
 }
 
+static void SetTimeout(DWORD start) {
+    unsigned ms = RoundUptoThousand(GetTickCount() - start);
+    testTimeOut = (int)ms + 3000;
+    printf("done in T=%u seconds. Starting exe with timeout T+3 seconds... ", ms / 1000);
+}
+
 static int FeederBig1(void) {
     FILE *const in = fopen("in.txt", "w+");
     printf("Creating Large test... ");
-    clock_t start = clock();
+    DWORD start = GetTickCount();
     int n = 17576;
-    int finalAmountVerts = 18278;
+    int finalAmountVerts = 18279;
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
         return -1;
@@ -174,11 +167,8 @@ static int FeederBig1(void) {
     memset(output, 'a', sizeof(char) * 500);
     GenerateSequence(in, 0, 3, output);
     fprintf(in, "zzzz\n");
-    clock_t end = clock();
     fclose(in);
-    testTimeOut = end - start;
-    printf("done in T=%ld seconds. Starting exe with timeout T+3 seconds... ", RoundUptoThousand(testTimeOut) / CLOCKS_PER_SEC);
-    testTimeOut = testTimeOut + CLOCKS_PER_SEC * 3;
+    SetTimeout(start);
     size_t memoryForTreeNodes = finalAmountVerts * (GetLabPointerSize() + sizeof(int) * 2 + 2 * GetLabPointerSize());
     size_t memoryForChars = (n * 500 * sizeof(char));
     LabMemoryLimit = memoryForChars + memoryForTreeNodes + MIN_PROCESS_RSS_BYTES;
@@ -211,7 +201,7 @@ static int CheckerBig1(void) {
 static int FeederBig2(void) {
     FILE *const in = fopen("in.txt", "w+");
     printf("Creating Large test... ");
-    clock_t start = clock();
+    DWORD start = GetTickCount();
     int n = 17576;
     int finalAmountVerts = 18279;
     if (!in) {
@@ -223,11 +213,8 @@ static int FeederBig2(void) {
     memset(output, 'a', sizeof(char) * 500);
     GenerateSequence(in, 497, 3, output);
     fprintf(in, "tree\n");
-    clock_t end = clock();
     fclose(in);
-    testTimeOut = end - start;
-    printf("done in T=%ld seconds. Starting exe with timeout T+3 seconds... ", RoundUptoThousand(testTimeOut) / CLOCKS_PER_SEC);
-    testTimeOut = testTimeOut + CLOCKS_PER_SEC * 3;
+    SetTimeout(start);
     size_t memoryForTreeNodes = finalAmountVerts * (GetLabPointerSize() + sizeof(int) * 2 + 2 * GetLabPointerSize());
     size_t memoryForChars = (n * 500 * sizeof(char));
     LabMemoryLimit = memoryForChars + memoryForTreeNodes + MIN_PROCESS_RSS_BYTES;
@@ -260,7 +247,7 @@ static int CheckerBig2(void) {
 static int FeederBig3(void) {
     FILE *const in = fopen("in.txt", "w+");
     printf("Creating Large test... ");
-    clock_t start = clock();
+    DWORD start = GetTickCount();
     int n = MAX_WORD_LENGTH / 5 * ALPHABET_SIZE;
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
@@ -278,11 +265,8 @@ static int FeederBig3(void) {
         }
     }
     fprintf(in, "abacaba\naba");
-    clock_t end = clock();
     fclose(in);
-    testTimeOut = end - start;
-    printf("done in T=%ld seconds. Starting exe with timeout T+3 seconds... ", RoundUptoThousand(testTimeOut) / CLOCKS_PER_SEC);
-    testTimeOut = testTimeOut + CLOCKS_PER_SEC * 3;
+    SetTimeout(start);
     size_t memoryForRecursion = n * (sizeof(void *) * 3);
     size_t memoryForTreeNodes = (n + 1) * (GetLabPointerSize() + sizeof(int) * 2 + 2 * GetLabPointerSize());
     size_t memoryForChars = n * sizeof(char);
@@ -316,7 +300,7 @@ static int CheckerBig3(void) {
 static int FeederBig4(void) {
     FILE *const in = fopen("in.txt", "w+");
     printf("Creating Large test... ");
-    clock_t start = clock();
+    DWORD start = GetTickCount();
     int n = MAX_WORD_LENGTH;
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
@@ -334,11 +318,8 @@ static int FeederBig4(void) {
         }
     }
     fprintf(in, "d\n");
-    clock_t end = clock();
     fclose(in);
-    testTimeOut = end - start;
-    printf("done in T=%ld seconds. Starting exe with timeout T+3 seconds... ", RoundUptoThousand(testTimeOut) / CLOCKS_PER_SEC);
-    testTimeOut = testTimeOut + CLOCKS_PER_SEC * 3;
+    SetTimeout(start);
     size_t memoryForTreeNodes =  n * ALPHABET_SIZE * (GetLabPointerSize() + sizeof(int) * 2 + 2 * GetLabPointerSize());
     size_t memoryForChars = n * sizeof(char);
     LabMemoryLimit = memoryForChars + memoryForTreeNodes + MIN_PROCESS_RSS_BYTES;
@@ -371,7 +352,7 @@ static int CheckerBig4(void) {
 static int FeederBig5(void) {
     FILE *const in = fopen("in.txt", "w+");
     printf("Creating Large test... ");
-    clock_t start = clock();
+    DWORD start = GetTickCount();
     int n = MAX_WORD_LENGTH;
     if (!in) {
         printf("can't create in.txt. No space on disk?\n");
@@ -388,11 +369,8 @@ static int FeederBig5(void) {
         }
     }
     fprintf(in, "b\n");
-    clock_t end = clock();
     fclose(in);
-    testTimeOut = end - start;
-    printf("done in T=%ld seconds. Starting exe with timeout T+3 seconds... ", RoundUptoThousand(testTimeOut) / CLOCKS_PER_SEC);
-    testTimeOut = testTimeOut + CLOCKS_PER_SEC * 3;
+    SetTimeout(start);
     size_t memoryForTreeNodes =  n * (sizeof(char *) + sizeof(int) * 2 + 2 * GetLabPointerSize());
     size_t memoryForChars = n * sizeof(char);
     LabMemoryLimit = memoryForChars + memoryForTreeNodes + MIN_PROCESS_RSS_BYTES;

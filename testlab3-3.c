@@ -48,29 +48,7 @@ static int CheckFromArray(void) {
         return -1;
     }
 
-    char actual[1024] = {0};
-    size_t idx = 0;
-    int c;
-    while ((c = fgetc(out)) != EOF && idx < sizeof(actual)-1) {
-        actual[idx++] = (char)c;
-    }
-    actual[idx] = '\0';
-
-    if (idx > 0 && actual[idx-1] == '\n') {
-        actual[--idx] = '\0';
-    }
-
-    const char *expected = testInOut[testN].out;
-
-    int passed = 1;
-    if (strcmp(actual, expected) != 0) {
-        passed = 0;
-    }
-
-    if (passed && HaveGarbageAtTheEnd(out)) {
-        passed = 0;
-    }
-
+    int passed = CheckText(out, testInOut[testN].out);
     fclose(out);
     printf("%s\n", passed ? Pass : Fail);
     ++testN;

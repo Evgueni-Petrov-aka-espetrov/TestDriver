@@ -1,7 +1,6 @@
 #include "testLab.h"
 #include <stdio.h>
 #include <string.h>
-#include <ctype.h>
 
 static int testN = 0;
 static size_t LabMemoryLimit = 10 * 1024 * 1024;
@@ -46,28 +45,22 @@ static int FeedFromArray(void) {
     return 0;
 }
 
-static int CheckFromArray(void) {
+static int CheckAnswer(const char* expected) {
     FILE* const out = fopen("out.txt", "r");
     if (!out) {
         printf("can't open out.txt\n");
         testN++;
         return -1;
     }
-    char buf[256] = {0};
-    fgets(buf, sizeof(buf), out);
-    char* res = strtok(buf, "\n");
-    int ok = res && !strcmp(res, tests[testN].out);
-    int c;
-    while ((c = fgetc(out)) != EOF) {
-        if (!isspace(c)) {
-            ok = 0;
-            break;
-        }
-    }
+    int ok = CheckText(out, expected);
     fclose(out);
     printf("%s\n", ok ? "PASS" : "FAIL");
     testN++;
     return ok ? 0 : -1;
+}
+
+static int CheckFromArray(void) {
+    return CheckAnswer(tests[testN].out);
 }
 
 static int feederBig1(void) {
@@ -95,19 +88,7 @@ static int feederBig1(void) {
 }
 
 static int checkerBig1(void) {
-    FILE* const out = fopen("out.txt", "r");
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
-        return -1;
-    }
-    int d;
-    fscanf(out, "%d", &d);
-    fclose(out);
-    int ok = d == 1998;
-    printf("%s\n", ok ? "PASS" : "FAIL");
-    testN++;
-    return ok ? 0 : -1;
+    return CheckAnswer("1998");
 }
 
 
@@ -131,18 +112,7 @@ static int feederBig2(void) {
 }
 
 static int checkerBig2(void) {
-    FILE* const out = fopen("out.txt", "r");
-    if (!out) {
-        printf("can't open out.txt\n");
-        testN++;
-        return -1;
-    }
-    char buf[256];
-    fgets(buf, sizeof(buf), out);
-    int ok = strcmp(strtok(buf, "\n"), "No path found") == 0;
-    printf("%s\n", ok ? "PASS" : "FAIL");
-    testN++;
-    return ok ? 0 : -1;
+    return CheckAnswer("No path found");
 }
 
 const TLabTest LabTests[] = {

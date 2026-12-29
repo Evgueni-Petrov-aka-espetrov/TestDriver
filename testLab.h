@@ -16,6 +16,8 @@ int GetTestTimeout(void);
 size_t GetTestMemoryLimit(void);
 
 int HaveGarbageAtTheEnd(FILE* out);
+int SameAnswer(const char* expected, const char* actual);
+int CheckText(FILE* out, const char* expected);
 
 extern const char Pass[];
 extern const char Fail[];

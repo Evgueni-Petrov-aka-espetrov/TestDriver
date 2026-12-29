@@ -62,27 +62,7 @@ static int CheckFromArray(void) {
         currentTest++;
         return -1;
     }
-    char testOutput[128] = { 0 };
-    int passed = 1;
-    const size_t outSymbols = fread(testOutput, sizeof(char), sizeof(testOutput), fl_Out);
-    if (!feof(fl_Out)) { // проверка, что файл не закрылся
-            printf("Premature end of file");
-            fclose(fl_Out);
-            currentTest++;
-            return -1;
-        } else if (ferror(fl_Out)){
-            printf("File read error");
-            fclose(fl_Out);
-            currentTest++;
-            return -1;
-        }
-    const size_t exdSymbols = strlen(testInOut[currentTest].out);
-    if (outSymbols < exdSymbols || 0 != strncmp(testInOut[currentTest].out, testOutput, exdSymbols)) {
-        passed = 0;
-    }
-    if (passed) {
-        passed = !HaveGarbageAtTheEnd(fl_Out);
-    }
+    int passed = CheckText(fl_Out, testInOut[currentTest].out);
     fclose(fl_Out);
     if (passed) {
         printf("PASSED\n");

@@ -27,7 +27,7 @@ static const struct {
         {"Это живое существо?\nКошка\n#\n#\nРыба\n#\n#\n", "выход\n", "Это живое существо? (да/нет): \n", NULL},
         {"Это живое?\nЭто животное?\nМлекопитающее?\nСобака\n#\n#\nКот\n#\n#\nПтица?\nОрёл\n#\n#\nВоробей\n#\n#\nРастение?\nДерево\n#\n#\nКуст\n#\n#\nНеживое?\nКамень\n#\n#\nМеталл\n#\n#\n", "да\nда\nда\nда\n", "Это живое? (да/нет): \nЭто животное? (да/нет): \nМлекопитающее? (да/нет): \nЭто Собака? (да/нет): The character is guessed\n", NULL},
         {"Это очень длинный вопрос, который занимает ровно сто символов и проверяет пределы строки в программе?\nСобака\n#\n#\nКнига\n#\n#\n", "да\nда\n", "Это очень длинный вопрос, который занимает ровно сто символов и проверяет пределы строки в программе? (да/нет): \nЭто Собака? (да/нет): The character is guessed\n", NULL},
-        {"Это животное?\nСобака\n#\n#\nКнига\n#\n#\n", "да\nнет\nКот\nЭто кот?\nда\nнет\nнет\nРучка\nЭто канцелярия?\nда\nвыход\n", "Это животное? (да/нет): \nЭто Собака? (да/нет): Add new character\nКто это был? \nКак его можно отличить от Собака? \nОтвет на вопрос для Кот - да или нет? Character added successfully\nЭто животное? (да/нет): \nЭто Книга? (да/нет): Add new character\nКто это был? \nКак его можно отличить от Книга? \nОтвет на вопрос для Ручка - да или нет? Character added successfully\n", "Это животное?\nЭто кот?\nКот\n#\n#\nСобака\n#\n#\nЭто канцелярия?\nРучка\n#\n#\nКнига\n#\n#\n"},
+        {"Это животное?\nСобака\n#\n#\nКнига\n#\n#\n", "да\nнет\nКот\nЭто кот?\nда\nнет\nнет\nРучка\nЭто канцелярия?\nда\nвыход\n", "Это животное? (да/нет): \nЭто Собака? (да/нет): Add new character\nКто это был? \nКак его можно отличить от Собака? \nОтвет на вопрос для Кот - да или нет? Character added successfully\nЭто животное? (да/нет): \nЭто Книга? (да/нет): Add new character\nКто это был? \nКак его можно отличить от Книга? \nОтвет на вопрос для Ручка - да или нет? Character added successfully\nЭто животное? (да/нет): \n", "Это животное?\nЭто кот?\nКот\n#\n#\nСобака\n#\n#\nЭто канцелярия?\nРучка\n#\n#\nКнига\n#\n#\n"},
         // solution fails because of garbage at the end
         // {"Это животное с длинным названием, которое занимает много места и проверяет обработку длинных строк в программе?\nСобака с очень длинным именем, которое должно быть корректно обработано программой\n#\n#\nКнига с длинным названием, которое также тестирует обработку строк\n#\n#\n", "да\nнет\nНовый персонаж с очень длинным именем для проверки буфера\nЭто очень длинный вопрос, который должен быть корректно обработан программой, чтобы проверить, как она справляется с длинными строками ввода?\nда\n", "Это животное с длинным названием, которое занимает много места и проверяет обработку длинных строк в программе? (да/нет): \nЭто Собака с очень длинным именем, которое должно быть корректно обработано программой? (да/нет): Add new character\nКто это был? \nКак его можно отличить от Собака с очень длинным именем, которое должно быть корректно обработано программой? \nОтвет на вопрос для Новый персонаж с очень длинным именем для проверки буфера - да или нет? Character added successfully\n", "Это животное с длинным названием, которое занимает много места и проверяет обработку длинных строк в программе?\nЭто очень длинный вопрос, который должен быть корректно обработан программой, чтобы проверить, как она справляется с длинными строками ввода?\nНовый персонаж с очень длинным именем для проверки буфера\n#\n#\nСобака с очень длинным именем, которое должно быть корректно обработано программой\n#\n#\nКнига с длинным названием, которое также тестирует обработку строк\n#\n#\n"},
 };
@@ -69,22 +69,7 @@ static int CheckFromArray(void) {
         return -1;
     }
 
-    char buf[1024] = {0};
-    size_t bytesRead = 0;
-    int c;
-    while (bytesRead < sizeof(buf) - 1 && !feof(out)) {
-        c = fgetc(out);
-        if (c != EOF) {
-            buf[bytesRead++] = (char)c;
-        }
-    }
-    buf[bytesRead] = '\0';
-
-    const char* status = Pass;
-    if (_strnicmp(testInOut[testN].out, buf, strlen(testInOut[testN].out)) != 0) {
-        status = Fail;
-    }
-
+    const char* status = CheckText(out, testInOut[testN].out) ? Pass : Fail;
     if (status == Pass && testInOut[testN].tree_out) {
         FILE *const tree = fopen("tree.txt", "r");
         if (!tree) {
@@ -93,24 +78,10 @@ static int CheckFromArray(void) {
             fclose(out);
             return -1;
         }
-        char treeBuf[1024] = {0};
-        bytesRead = 0;
-        while (bytesRead < sizeof(treeBuf) - 1 && !feof(tree)) {
-            c = fgetc(tree);
-            if (c != EOF) {
-                treeBuf[bytesRead++] = (char)c;
-            }
-        }
-        treeBuf[bytesRead] = '\0';
-        fclose(tree);
-
-        if (_strnicmp(testInOut[testN].tree_out, treeBuf, strlen(testInOut[testN].tree_out)) != 0) {
+        if (!CheckText(tree, testInOut[testN].tree_out)) {
             status = Fail;
         }
-    }
-
-    if (status == Pass && HaveGarbageAtTheEnd(out)) {
-        status = Fail;
+        fclose(tree);
     }
     fclose(out);
 
@@ -163,18 +134,6 @@ static int CheckerBig(void) {
         return -1;
     }
 
-    char buf[4096] = {0};
-    size_t bytesRead = 0;
-    int c;
-    while (bytesRead < sizeof(buf) - 1 && !feof(out)) {
-        c = fgetc(out);
-        if (c != EOF) {
-            buf[bytesRead] = (char)c;
-            bytesRead++;
-        }
-    }
-    buf[bytesRead] = '\0';
-
     const int max_depth = 60;
     char expected[4096] = {0};
     for (int level = 1; level <= max_depth; level++) {
@@ -186,13 +145,7 @@ static int CheckerBig(void) {
     snprintf(last_question, sizeof(last_question), "Это Персонаж %d? (да/нет): The character is guessed\n", max_depth + 1);
     strcat(expected, last_question);
 
-    const char* status = Pass;
-    if (_strnicmp(expected, buf, strlen(expected)) != 0) {
-        status = Fail;
-    }
-    if (status == Pass && HaveGarbageAtTheEnd(out)) {
-        status = Fail;
-    }
+    const char* status = CheckText(out, expected) ? Pass : Fail;
     fclose(out);
 
     printf("%s\n", status == Pass ? "PASSED" : "FAILED");
