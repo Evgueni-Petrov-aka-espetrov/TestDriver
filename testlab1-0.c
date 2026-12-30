@@ -1,10 +1,11 @@
 #include "testLab.h"
+#include "searchInput.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
 static int testN = 0;
-static const struct {const char *const in; int n, out[32];} testInOut[] = {
+static const TSearchCase testInOut[] = {
     {"example\nthis is simple example", 14, {7, 14, 13, 12, 11, 10, 20, 22, 21, 20, 19, 18, 17, 16}},
     {"x\n", 0, {0}},
     {"x\ny", 1, {1}},
@@ -26,18 +27,13 @@ static const struct {const char *const in; int n, out[32];} testInOut[] = {
     {"0123\n21230123", 8, {4, 3, 2, 1, 8, 7, 6, 5}},
     {"0123\n11230123", 8, {4, 3, 2, 1, 8, 7, 6, 5}},
     {"\xE0\xE1\xE2\xFF\n\xE0\xE1\xE2\xFF\xE0\xE1\xE2\xFF", 8, {4, 3, 2, 1, 8, 7, 6, 5}}, // абвя\nабвяабвя
+    {" a \n a x a ", 7, {3, 2, 1, 6, 7, 6, 5}},
+    {NulInText, 7, {3, 2, 1, 6, 7, 6, 5}, sizeof(NulInText) - 1},
 };
 
 static int FeedFromArray(void)
 {
-    FILE *const in = fopen("in.txt", "w+");
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
-    }
-    fprintf(in, "%s", testInOut[testN].in);
-    fclose(in);
-    return 0;
+    return WriteSearchInput(&testInOut[testN]);
 }
 
 static int CheckFromArray(void)
@@ -296,6 +292,8 @@ static int checkerBig2(void)
 }
 
 const TLabTest LabTests[] = {
+    {FeedFromArray, CheckFromArray},
+    {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},

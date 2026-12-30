@@ -1,4 +1,5 @@
 #include "testLab.h"
+#include "searchInput.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +8,7 @@ static int testN = 0;
 static const int seed[] = {1234u, 383u};
 static int LabTimeout;
 
-static const struct {const char *const in; int n; int out[64];} testInOut[] = {
+static const TSearchCase testInOut[] = {
     {"example\nthis is simple example", 11, { 0, 0, 0, 0, 0, 0, 1, 14, 1, 16, 7}},
     {"x\n", 1, {0}},
     {"x\noasdkxmnosaxkmxokasmdx", 9, {0,6, 1, 12, 1, 15, 1, 22, 1}},
@@ -23,18 +24,13 @@ static const struct {const char *const in; int n; int out[64];} testInOut[] = {
     {"\xE0\xE1\xE2\xE3\n\xE0\xE1\xE2\xE3\xE0\xE1\xE2\xE3",8,{0, 0, 0, 0, 1, 4, 5, 4}}, // абвг\nабвгабвг
     {"\xE0\xE1 \xE2\xE3\n\xE0\xE1 \xE2\xE3\xE0\xE1\xE2\xE3", 7, {0, 0, 0, 0, 0, 1, 5}}, // аб вг\nаб вгабвг
     {"\xE0\xE1 \xE2\xE3\n\xE0\xE1\xE2\xE3\n\xE0\xE1 \xE2\xE3", 9, {0, 0, 0, 0, 0, 1, 2, 6, 5}}, // аб вг\nабвг\nаб вг
-    {"000001\n000000000010", 18,{0, 1, 2, 3, 4, 0, 1, 5, 2, 5, 3, 5, 4, 5, 5, 5, 6, 6}}
+    {"000001\n000000000010", 18,{0, 1, 2, 3, 4, 0, 1, 5, 2, 5, 3, 5, 4, 5, 5, 5, 6, 6}},
+    {" a \n a x a ", 9, {0, 0, 1, 1, 3, 3, 1, 5, 3}},
+    {NulInText, 7, {0, 0, 0, 1, 3, 5, 3}, sizeof(NulInText) - 1},
 };
 
 static int FeedFromArray(void) {
-    FILE *const in = fopen("in.txt", "w+");
-    if (!in) {
-        printf("can't create in.txt. No space on disk?\n");
-        return -1;
-    }
-    fprintf(in, "%s", testInOut[testN].in);
-    fclose(in);
-    return 0;
+    return WriteSearchInput(&testInOut[testN]);
 }
 
 static int CheckFromArray(void) {
@@ -335,6 +331,8 @@ static int CheckBig2(void) {
 }
 
 const TLabTest LabTests[] = {
+    {FeedFromArray, CheckFromArray},
+    {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
