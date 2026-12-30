@@ -22,7 +22,9 @@ static const struct {const char *const in, *const out[16]; int n;} testInOut[] =
     {"012 3\n1\n", {"bad input"}, 1},
     {"89\n2000000000\n", {"98"}, 1},
     {"625431\n1\n", {"631245"}, 1},
-    {"\n1\n", {"bad input"}, 1}
+    {"\n1\n", {"bad input"}, 1},
+    {"214\n\n2\n", {"241", "412"}, 2},
+    {"012\n \t \n\n\t3\n", {"021", "102", "120"}, 3}
 };
 
 static int FeedFromArray(void) {

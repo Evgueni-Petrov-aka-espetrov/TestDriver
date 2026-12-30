@@ -258,6 +258,16 @@ static const TestCase testInOut[] = {
         "????????????\n",
         "????????????\n",
         "????????????\n"
+    }, 1},
+    {4, 4, { //27: empty and whitespace-only lines between rows
+        ".?..\n\n",
+        "...?\n \t\n",
+        "?...\n",
+        "..?.\n"
+    }, 1},
+    {2, 3, { //28: both rows on one line
+        "?.. \t ",
+        "..?\n"
     }, 1}
 };
 
@@ -399,41 +409,14 @@ static int CheckFromArray(void) {
     return !ok;
 }
 
-const TLabTest LabTests[] = {
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray},
-    {FeedFromArray, CheckFromArray}
-};
-
 TLabTest GetLabTest(int testIdx) {
-    return LabTests[testIdx];
+    (void)testIdx;
+    TLabTest labTest = {FeedFromArray, CheckFromArray};
+    return labTest;
 }
 
 int GetTestCount(void) {
-    return sizeof(LabTests) / sizeof(LabTests[0]);
+    return sizeof(testInOut) / sizeof(testInOut[0]);
 }
 
 const char* GetTesterName(void) {
