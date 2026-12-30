@@ -129,7 +129,11 @@ static const struct {const char *const in, *const out;} testInOut[] = {
     { "0\n(123)456\n", "syntax error" },
     { "0\n123(456)\n", "syntax error" },
     { "0\n(12)(34)\n", "syntax error" },
-    { "1\n+ ADD 1\n(1+40)\n", "41" }
+    { "1\n+ ADD 1\n(1+40)\n", "41" },
+    { "2\n\n* MUL 2\n+ ADD 1\n1+2*3\n", "7" },
+    { "2\n+\tADD 1\n \t \n *  MUL\t2\n  (1 + 2) * 3\n", "9" },
+    { "2  + ADD 1\t* MUL 2\n2+3*4\n", "14" },
+    { "1\n+ ADD 1\n\n", "syntax error" }
 };
 
 static int FeedFromArray(void) {
