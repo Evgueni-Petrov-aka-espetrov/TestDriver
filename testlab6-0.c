@@ -46,6 +46,7 @@ static const struct {const char *const in, *const out;} testInOut[] = {
     {"9\n52 25 39 5 0 159 201 64 55", "BR SR SL BL 4"},
     {"9\n17 10 13 4 -8 28 20 45 52", "BR SR BL SL 4"},
     {"9\n5 20 10 30 40 0 3 -2 -5", "BL SL BR SR 4"},
+    {"\n\t3 1\n\n2\t3 9\n", "SL 2"},
 };
 
 static int FeedFromArray(void)
@@ -288,6 +289,7 @@ static int checkerBig2(void)
 }
 
 const TLabTest LabTests[] = {
+    {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
     {FeedFromArray, CheckFromArray},
